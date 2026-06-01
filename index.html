@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Digital Signage</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@300;400;500&family=Rajdhani:wght@300;400;600&family=Chakra+Petch:wght@300;400&family=Share+Tech+Mono&family=Bebas+Neue&family=Noto+Sans+JP:wght@300;400;700&family=M+PLUS+1p:wght@300;400;700&family=Kosugi+Maru&family=Klee+One&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   CSS VARIABLES  ──  フォント・テーマはここで一括管理
+   ===================================================================== */
+:root {
+  --fnt-clk:  'Orbitron', monospace;
+  --fnt-body: 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+  --accent:   #a8cfff;
+  --cal:      #5B9BFA;
+  --newsc:    #FF5F5F;
+  --sp:       #1DB954;
+  --glass:    rgba(0,0,14,0.52);
+  --glassb:   rgba(255,255,255,0.08);
+  --r:        18px;
+  --blur:     blur(20px);
+}
+
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html,body{
+  width:100%;height:100%;overflow:hidden;
+  background:#07070f;
+  font-family:var(--fnt-body);
+  color:#fff;
+  -webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+
+/* ── fallback グラデ背景 ────── */
+#fbg{
+  position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(ellipse 65% 65% at 18% 22%,#10173a 0%,transparent 65%),
+    radial-gradient(ellipse 55% 55% at 82% 78%,#0b1926 0%,transparent 65%),
+    #070710;
+  animation:bgdrift 20s ease-in-out infinite alternate;
+}
+@keyframes bgdrift{from{filter:hue-rotate(0deg)brightness(1)}to{filter:hue-rotate(18deg)brightness(.82)}}
+
+/* ── スライドショー ──────────── */
+#ss{position:fixed;inset:0;z-index:1;overflow:hidden}
+.sl{
+  position:absolute;inset:0;
+  background-size:cover;background-position:center;
+  opacity:0;transition:opacity 2.8s ease-in-out;
+  will-change:transform,opacity;
+}
+.sl.vis{opacity:1}
+
+@keyframes kb1{from{transform:scale(1.00)translate(0%,0%)}   to{transform:scale(1.20)translate(-3.5%,-2%)}}
+@keyframes kb2{from{transform:scale(1.18)translate(3%,2%)}   to{transform:scale(1.00)translate(0%,0%)}}
+@keyframes kb3{from{transform:scale(1.00)translate(2.5%,-2%)}to{transform:scale(1.18)translate(-2%,2%)}}
+@keyframes kb4{from{transform:scale(1.12)translate(-2%,2%)}  to{transform:scale(1.00)translate(2%,-1%)}}
+
+/* ── ヴィネット ─────────────── */
+#vgn{
+  position:fixed;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(to bottom,
+    rgba(0,0,0,.62) 0%,rgba(0,0,0,0) 28%,rgba(0,0,0,0) 55%,rgba(0,0,0,.74) 100%);
+}
+
+/* ── 夜間ディミング ──────────── */
+#ndim{position:fixed;inset:0;z-index:3;pointer-events:none;background:rgba(0,0,0,0);transition:background 3s ease}
+
+/* ── UI レイヤー ──────────────── */
+#ui{position:fixed;inset:0;z-index:4;pointer-events:none}
+
+/* ── 時計 ───────────────────── */
+#clkw{position:absolute;top:26px;left:32px;line-height:1}
+#ckhm{
+  font-family:var(--fnt-clk);
+  font-size:clamp(52px,8vw,90px);
+  font-weight:400;letter-spacing:3px;
+  text-shadow:0 3px 28px rgba(0,0,0,.98);
+}
+#cks{
+  font-family:var(--fnt-clk);
+  font-size:clamp(26px,4vw,44px);
+  font-weight:300;opacity:.38;margin-left:5px;
+  vertical-align:clamp(7px,1.2vw,14px);
+  text-shadow:0 2px 16px rgba(0,0,0,.98);
+}
+#ckdate{
+  margin-top:7px;
+  font-size:clamp(12px,1.4vw,15px);
+  font-weight:300;letter-spacing:2.5px;opacity:.72;
+  text-shadow:0 1px 12px rgba(0,0,0,.98);
+}
+
+/* ── 天気 ───────────────────── */
+#wxw{position:absolute;top:26px;right:52px;text-align:right}
+#wxrow{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+#wxicon{font-size:clamp(36px,5.5vw,58px);filter:drop-shadow(0 2px 10px rgba(0,0,0,.75));line-height:1}
+#wxtemp{
+  font-family:var(--fnt-clk);font-size:clamp(46px,7vw,74px);
+  font-weight:300;text-shadow:0 3px 24px rgba(0,0,0,.98);line-height:1;
+}
+#wxunit{font-family:var(--fnt-clk);font-size:clamp(20px,3vw,32px);opacity:.50;vertical-align:clamp(10px,1.5vw,18px)}
+#wxdesc{margin-top:7px;font-size:clamp(11px,1.3vw,14px);font-weight:300;opacity:.78;letter-spacing:1.5px;text-shadow:0 1px 12px rgba(0,0,0,.98)}
+#wxloc{margin-top:3px;font-size:clamp(10px,1.1vw,12px);opacity:.38;letter-spacing:1px}
+
+/* ── グラスパネル ──────────── */
+.glass{
+  background:rgba(0,0,14,.74);
+  border:1px solid var(--glassb);
+  border-radius:var(--r);
+}
+@supports(backdrop-filter:blur(1px)){
+  .glass{background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+}
+
+/* ── カレンダー ─────────────── */
+#calw{position:absolute;bottom:62px;left:32px;width:clamp(210px,25vw,310px);padding:15px 18px}
+.wglbl{font-size:10px;text-transform:uppercase;letter-spacing:2.5px;font-weight:700;opacity:.38;margin-bottom:10px}
+#callist{display:flex;flex-direction:column;gap:8px}
+.calev{display:flex;align-items:flex-start;gap:9px}
+.caldot{width:7px;height:7px;border-radius:50%;background:var(--cal);margin-top:4px;flex-shrink:0;box-shadow:0 0 6px var(--cal)}
+.calbd{flex:1;min-width:0}
+.calt{font-size:10px;opacity:.52;letter-spacing:.5px}
+.calttl{font-size:clamp(11px,1.3vw,13px);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calempty{font-size:12px;opacity:.38;font-style:italic}
+
+/* ── Spotify ────────────────── */
+#spw{
+  position:absolute;bottom:62px;right:32px;
+  width:clamp(210px,24vw,295px);padding:13px 15px;
+  display:none;align-items:center;gap:13px;pointer-events:auto;
+}
+#spw.show{display:flex}
+#spart{width:clamp(44px,6vw,58px);height:clamp(44px,6vw,58px);border-radius:10px;object-fit:cover;background:#111;flex-shrink:0}
+#spinfo{flex:1;min-width:0}
+#spbadge{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.splbl{font-size:10px;text-transform:uppercase;letter-spacing:2px;color:var(--sp);font-weight:700}
+.eq{display:flex;align-items:flex-end;gap:2px;height:12px}
+.eqb{width:3px;background:var(--sp);border-radius:1px;transform-origin:bottom;animation:eqb .75s ease-in-out infinite}
+.eqb:nth-child(1){height:8px; animation-delay:.00s}
+.eqb:nth-child(2){height:12px;animation-delay:.18s}
+.eqb:nth-child(3){height:6px; animation-delay:.35s}
+.eqb:nth-child(4){height:10px;animation-delay:.52s}
+@keyframes eqb{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+#sptrack{font-size:clamp(12px,1.4vw,14px);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#spartist{font-size:clamp(10px,1.2vw,12px);opacity:.56;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── ニューステッカー ────────── */
+#newsbar{
+  position:absolute;bottom:0;left:0;right:0;height:52px;
+  background:rgba(0,0,0,.72);
+  border-top:1px solid rgba(255,255,255,.06);
+  display:flex;align-items:center;overflow:hidden;
+}
+@supports(backdrop-filter:blur(1px)){
+  #newsbar{background:rgba(0,0,0,.56);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+}
+#newstag{
+  flex-shrink:0;margin:0 2px 0 14px;padding:4px 10px;
+  background:var(--newsc);border-radius:5px;
+  font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;
+}
+#newsrefbtn{
+  flex-shrink:0;margin:0 6px;
+  background:none;border:none;color:rgba(255,255,255,.35);
+  font-size:16px;cursor:pointer;pointer-events:auto;
+  transition:color .2s;padding:4px;line-height:1;
+}
+#newsrefbtn:hover{color:#fff}
+.ndiv{flex-shrink:0;width:1px;height:20px;background:rgba(255,255,255,.10);margin:0 4px}
+#newswrap{flex:1;overflow:hidden;position:relative;height:100%}
+#newstrack{
+  position:absolute;top:50%;left:0;transform:translateY(-50%);
+  display:flex;align-items:center;white-space:nowrap;will-change:transform;
+}
+.ni{font-size:clamp(11px,1.3vw,13px);font-weight:300;opacity:.88;padding:0 7px;letter-spacing:.3px}
+.ns{color:var(--newsc);opacity:.45;font-size:14px;padding:0 5px}
+
+/* ── 右端プルハンドル ─────────── */
+#edgepull{
+  position:fixed;right:0;top:50%;transform:translateY(-50%);
+  z-index:99;width:24px;height:80px;
+  background:rgba(255,255,255,.12);
+  border-radius:12px 0 0 12px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;pointer-events:auto;
+  transition:width .2s,background .2s;
+  border:1px solid rgba(255,255,255,.12);border-right:none;
+  animation:pulse-handle 3s ease-in-out infinite;
+}
+#edgepull:hover,#edgepull:active{width:38px;background:rgba(255,255,255,.28);animation:none}
+@keyframes pulse-handle{
+  0%,100%{background:rgba(255,255,255,.12)}
+  50%{background:rgba(255,255,255,.22)}
+}
+#edgepull span{
+  writing-mode:vertical-rl;letter-spacing:4px;font-size:9px;
+  color:rgba(255,255,255,.55);font-weight:700;text-transform:uppercase;
+}
+
+/* ── フルスクリーンボタン ──────── */
+#fsbtn{
+  position:fixed;bottom:60px;right:2px;z-index:99;
+  width:30px;height:30px;border-radius:8px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);
+  color:rgba(255,255,255,.4);font-size:13px;
+  cursor:pointer;pointer-events:auto;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;
+}
+#fsbtn:hover{color:#fff;background:rgba(255,255,255,.2)}
+
+/* ── 写真タップエリア ──────────── */
+#ptap{position:fixed;inset:0;z-index:5;pointer-events:auto;cursor:pointer}
+
+/* ═══════════════════════════════════════════════════════════
+   設定パネル
+   ═══════════════════════════════════════════════════════════ */
+#cfgpanel{
+  position:fixed;top:0;right:0;
+  width:min(375px,96vw);height:100%;
+  background:rgba(6,6,18,.97);
+  z-index:700;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  transform:translateX(106%);
+  transition:transform .38s cubic-bezier(.4,0,.2,1);
+  border-left:1px solid rgba(255,255,255,.07);
+  pointer-events:auto;
+}
+@supports(backdrop-filter:blur(1px)){
+  #cfgpanel{backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);background:rgba(6,6,18,.94)}
+}
+#cfgpanel.open{transform:translateX(0)}
+
+.cpi{padding:20px 18px 60px}
+.cphead{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.cptitle{font-size:18px;font-weight:700;letter-spacing:.5px}
+#cpclose{background:none;border:none;color:rgba(255,255,255,.5);font-size:22px;cursor:pointer;padding:4px;transition:color .2s}
+#cpclose:hover{color:#fff}
+.cpsub{font-size:11px;opacity:.36;margin-bottom:16px;line-height:1.5}
+
+/* ── アコーディオン ──────────── */
+.acci{border:1px solid rgba(255,255,255,.07);border-radius:14px;margin-bottom:8px;overflow:hidden}
+.acch{
+  display:flex;align-items:center;gap:10px;padding:12px 14px;
+  cursor:pointer;background:rgba(255,255,255,.03);
+  transition:background .2s;
+}
+.acch:hover{background:rgba(255,255,255,.07)}
+.acce{font-size:17px;flex-shrink:0}
+.acct{flex:1;font-size:13px;font-weight:700;letter-spacing:.3px}
+.accarr{font-size:10px;opacity:.38;transition:transform .28s ease;flex-shrink:0}
+.acci.open .accarr{transform:rotate(90deg)}
+.accb{
+  max-height:0;overflow:hidden;
+  transition:max-height .36s ease;
+  padding:0 14px;
+}
+.acci.open .accb{max-height:1400px;padding:2px 14px 14px}
+
+/* ── フィールド ─────────────── */
+.sf{margin-bottom:9px}
+.sf label{display:block;font-size:11px;opacity:.52;margin-bottom:3px}
+.sf input,.sf select{
+  width:100%;
+  background:rgba(255,255,255,.065);
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:9px;padding:8px 11px;
+  color:#fff;font-size:12px;font-family:inherit;outline:none;
+  transition:border-color .2s;
+}
+.sf input::placeholder{color:rgba(255,255,255,.28)}
+.sf input:focus,.sf select:focus{border-color:rgba(168,207,255,.45)}
+.sf select option{background:#0d0d1e}
+.hint{font-size:10px;opacity:.38;line-height:1.6;margin:3px 0 7px}
+
+/* ── ボタン ─────────────────── */
+.btn{
+  display:block;width:100%;padding:9px 12px;border-radius:10px;
+  border:1px solid rgba(255,255,255,.10);
+  background:rgba(255,255,255,.065);
+  color:#fff;font-size:12px;font-family:inherit;
+  cursor:pointer;margin-top:8px;text-align:center;
+  transition:background .2s,border-color .2s;
+}
+.btn:hover{background:rgba(255,255,255,.14)}
+.btn.gr{background:rgba(29,185,84,.18);border-color:rgba(29,185,84,.35);color:var(--sp)}
+.btn.gr:hover{background:rgba(29,185,84,.30)}
+.btn.bl{background:rgba(91,155,250,.15);border-color:rgba(91,155,250,.32);color:#8bb8ff}
+.btn.bl:hover{background:rgba(91,155,250,.28)}
+.btn.sv{background:rgba(168,207,255,.14);border-color:rgba(168,207,255,.28);color:var(--accent);font-weight:700;font-size:13px;padding:11px;margin-top:14px}
+.btn.sv:hover{background:rgba(168,207,255,.26)}
+.btn.sm{font-size:11px;padding:6px 10px;margin-top:5px;opacity:.75}
+
+/* ── ステータス ─────────────── */
+.st{display:block;font-size:11px;opacity:.45;margin-top:4px;min-height:14px;line-height:1.4}
+.st.ok{color:#4ade80;opacity:1}.st.er{color:#ff7575;opacity:1}.st.inf{color:var(--accent);opacity:1}
+
+/* ── フォントグリッド ────────── */
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.fbtn{
+  padding:9px 6px;border-radius:8px;
+  border:1px solid rgba(255,255,255,.10);
+  background:rgba(255,255,255,.055);
+  color:#fff;cursor:pointer;font-size:15px;
+  transition:all .2s;text-align:center;white-space:nowrap;overflow:hidden;
+}
+.fbtn:hover{background:rgba(255,255,255,.12)}
+.fbtn.act{background:rgba(168,207,255,.20);border-color:rgba(168,207,255,.50);color:var(--accent)}
+
+/* ── テーマグリッド ──────────── */
+.tgrid{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.tdot{
+  width:36px;height:36px;border-radius:50%;
+  border:2px solid transparent;cursor:pointer;
+  transition:all .2s;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:14px;
+}
+.tdot.act{border-color:#fff;transform:scale(1.2)}
+
+/* ── トグルスイッチ ──────────── */
+.togrow{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.togrow:last-child{border-bottom:none}
+.toglbl{font-size:12px;opacity:.70}
+.togsw{position:relative;width:38px;height:22px;flex-shrink:0;cursor:pointer}
+.togsw input{opacity:0;width:0;height:0;position:absolute}
+.togsl{position:absolute;inset:0;border-radius:11px;background:rgba(255,255,255,.15);transition:background .25s}
+.togsl::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.5);transition:transform .25s,background .25s}
+.togsw input:checked~.togsl{background:var(--accent)}
+.togsw input:checked~.togsl::after{transform:translateX(16px);background:#fff}
+
+/* ── スピナー ───────────────── */
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid rgba(255,255,255,.15);border-top-color:rgba(255,255,255,.70);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:4px}
+
+/* ── 数値入力行 ─────────────── */
+.nrow{display:flex;align-items:center;gap:8px}
+.nrow input{width:80px!important}
+</style>
+</head>
+<body>
+
+<div id="fbg"></div>
+<div id="ss"><div class="sl" id="sla"></div><div class="sl" id="slb"></div></div>
+<div id="vgn"></div>
+<div id="ndim"></div>
+
+<div id="ptap" onclick="manualNext()"></div>
+
+<div id="ui">
+
+  <div id="clkw">
+    <div><span id="ckhm">--:--</span><span id="cks">--</span></div>
+    <div id="ckdate">読み込み中...</div>
+  </div>
+
+  <div id="wxw">
+    <div id="wxrow">
+      <div id="wxicon">🌤</div>
+      <div><span id="wxtemp">--</span><span id="wxunit">°C</span></div>
+    </div>
+    <div id="wxdesc">読み込み中...</div>
+    <div id="wxloc">—</div>
+  </div>
+
+  <div id="calw" class="glass">
+    <div class="wglbl">📅 本日の予定</div>
+    <div id="callist"><div class="calempty">設定から接続してください</div></div>
+  </div>
+
+  <div id="spw" class="glass">
+    <img id="spart" src="" alt="art">
+    <div id="spinfo">
+      <div id="spbadge">
+        <div class="eq"><div class="eqb"></div><div class="eqb"></div><div class="eqb"></div><div class="eqb"></div></div>
+        <span class="splbl">Spotify</span>
+      </div>
+      <div id="sptrack">--</div>
+      <div id="spartist">--</div>
+    </div>
+  </div>
+
+  <div id="newsbar">
+    <div id="newstag">NEWS</div>
+    <button id="newsrefbtn" onclick="fetchNews()" title="更新">↺</button>
+    <div class="ndiv"></div>
+    <div id="newswrap"><div id="newstrack"><span class="ni">読み込み中...</span></div></div>
+  </div>
+
+</div>
+
+<div id="edgepull" onclick="openCfg()" title="設定（スワイプ・タップ・長押しでも開く）">
+  <span>設 定</span>
+</div>
+
+<button id="fsbtn" onclick="toggleFS()" title="全画面">⛶</button>
+
+<div id="cfgpanel">
+<div class="cpi">
+  <div class="cphead">
+    <span class="cptitle">⚙ 設定</span>
+    <button id="cpclose" onclick="closeCfg()">✕</button>
+  </div>
+  <div class="cpsub">設定はブラウザに自動保存。<br>右端スワイプ・右端タップ・画面長押し2秒でも開けます。</div>
+
+  <div class="acci" id="ai-photo">
+    <div class="acch" onclick="toggleAcc('photo')">
+      <span class="acce">📷</span><span class="acct">写真スライドショー（Dropbox）</span><span class="accarr">▶</span>
+    </div>
+    <div class="accb">
+      <div class="sf"><label>アクセストークン</label><input type="password" id="cf-dbt" placeholder="sl.xxxx..."></div>
+      <div class="sf"><label>フォルダパス（例：/スライドショー）</label><input type="text" id="cf-dbf" placeholder="/スライドショー"></div>
+      <div class="sf">
+        <label>スライド間隔（秒）</label>
+        <div class="nrow"><input type="number" id="cf-si" min="5" max="300" placeholder="15"><span style="font-size:11px;opacity:.5">秒</span></div>
+      </div>
+      <div class="sf">
+        <label>トランジション効果</label>
+        <select id="cf-tr"><option value="kenburns">ケン・バーンズ（ズーム＋移動）</option><option value="fade">フェードのみ</option></select>
+      </div>
+      <div class="hint">Dropbox Developer Console でアプリ作成 → アクセストークン取得。指定フォルダに JPG/PNG を入れるだけ。</div>
+      <button class="btn" onclick="loadDropbox()">📂 今すぐ読み込む</button>
+      <span class="st" id="st-dbx"></span>
+    </div>
+  </div>
+
+  <div class="acci" id="ai-wx">
+    <div class="acch" onclick="toggleAcc('wx')">
+      <span class="acce">🌤</span><span class="acct">天気</span><span class="accarr">▶</span>
+    </div>
+    <div class="accb">
+      <div class="sf">
+        <label>場所の指定方法</label>
+        <select id="cf-wxm" onchange="wxToggle()"><option value="auto">自動（GPS 位置情報）</option><option value="manual">手動入力</option></select>
+      </div>
+      <div id="wxmanual" style="display:none">
+        <div class="sf"><label>緯度　例: 34.85（高槻）</label><input type="text" id="cf-wxlat" placeholder="34.85"></div>
+        <div class="sf"><label>経度　例: 135.62</label><input type="text" id="cf-wxlon" placeholder="135.62"></div>
+        <div class="sf"><label>表示する場所名</label><input type="text" id="cf-wxname" placeholder="高槻市"></div>
+      </div>
+      <button class="btn" onclick="fetchWeather()">🔄 今すぐ更新</button>
+      <span class="st" id="st-wx"></span>
+    </div>
+  </div>
+
+  <div class="acci" id="ai-cal">
+    <div class="acch" onclick="toggleAcc('cal')">
+      <span class="acce">📅</span><span class="acct">Google カレンダー</span><span class="accarr">▶</span>
+    </div>
+    <div class="accb">
+      <div class="sf"><label>カレンダー ID　例: xxx@gmail.com</label><input type="text" id="cf-gcid" placeholder="your@gmail.com"></div>
+      <div class="sf"><label>Google Cloud API キー</label><input type="password" id="cf-gckey" placeholder="AIza..."></div>
+      <div class="hint">① Google Cloud Console →「カレンダー API」有効化<br>② 認証情報 → API キー作成<br>③ Google カレンダー設定→「一般公開」に変更（必須）</div>
+      <button class="btn bl" onclick="fetchCalendar()">📅 接続テスト</button>
+      <span class="st" id="st-cal"></span>
+    </div>
+  </div>
+
+  <div class="acci" id="ai-sp">
+    <div class="acch" onclick="toggleAcc('sp')">
+      <span class="acce">🎵</span><span class="acct">Spotify</span><span class="accarr">▶</span>
+    </div>
+    <div class="accb">
+      <div class="sf"><label>クライアント ID</label><input type="text" id="cf-spcid" placeholder="Spotify App Client ID"></div>
+      <div class="sf"><label>リダイレクト URI（Spotify アプリに登録済みのもの）</label><input type="text" id="cf-spredir" placeholder="http://localhost:8080/"></div>
+      <div class="hint">Spotify Developer Dashboard でアプリを作成。Redirect URI にこのページの URL を登録してください。</div>
+      <button class="btn gr" onclick="spotifyLogin()">🎵 Spotify でログイン</button>
+      <button class="btn sm" onclick="spotifyLogout()">ログアウト</button>
+      <span class="st" id="st-sp"></span>
+    </div>
+  </div>
+
+  <div class="acci" id="ai-news">
+    <div class="acch" onclick="toggleAcc('news')">
+      <span class="acce">📰</span><span class="acct">ニュース</span><span class="accarr">▶</span>
+    </div>
+    <div class="accb">
+      <div class="sf">
+        <label>ニュースソース</label>
+        <select id="cf-nwsrc">
+          <option value="nhk">NHK ニュース（総合）</option>
+          <option value="nhk-tech">NHK 科学・テクノロジー</option>
+          <option value="nhk-culture">NHK 文化・エンタメ</option>
+          <option value="nhk-world">NHK 国際・海外</option>
+        </select>
+      </div>
+      <div class="sf">
+        <label>スクロール速度（px/秒）</label>
+        <div class="nrow"><input type="number" id="cf-nwspd" min="20" max="300" placeholder="75"><span style="font-size:11px;opacity:.5">px/秒</span></div>
+      </div>
+      <div class="hint">取得に失敗した場合、rss2json → corsproxy.io → allorigins.win の順で3種類の方法を自動で試みます。</div>
+      <button class="btn" onclick="fetchNews()">🔄 今すぐ取得</button>
+      <span class="st" id="st-news"></span>
+    </div>
+  </div>
+
+  <div class="acci" id="ai-design">
+    <div class="acch" onclick="toggleAcc('design')">
+      <span class="acce">🎨</span><span class="acct">デザイン・フォント・テーマ</span><span class="accarr">▶</span>
+    </div>
+    <div class="accb">
+
+      <div class="sf">
+        <label>🕐 時計フォント</label>
+        <div class="fgrid" id="clkfontgrid"></div>
+      </div>
+
+      <div class="sf" style="margin-top:10px">
+        <label>📝 本文フォント（日本語）</label>
+        <div class="fgrid" id="bodyfontgrid"></div>
+      </div>
+
+      <div class="sf" style="margin-top:10px">
+        <label>🎨 カラーテーマ</label>
+        <div class="tgrid" id="themegrid"></div>
+      </div>
+
+      <div class="sf" style="margin-top:10px">
+        <label>⏰ 時計フォーマット</label>
+        <select id="cf-clkfmt">
+          <option value="24">24時間表示</option>
+          <option value="12">12時間表示（AM/PM 付き）</option>
+        </select>
+      </div>
+
+      <div class="sf">
+        <div class="togrow">
+          <span class="toglbl">秒を表示する</span>
+          <label class="togsw"><input type="checkbox" id="cf-showsec" checked><span class="togsl"></span></label>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="acci" id="ai-vis">
+    <div class="acch" onclick="toggleAcc('vis')">
+      <span class="acce">👁</span><span class="acct">ウィジェット表示・非表示</span><span class="accarr">▶</span>
+    </div>
+    <div class="accb">
+      <div class="togrow"><span class="toglbl">🌤 天気ウィジェット</span><label class="togsw"><input type="checkbox" id="vis-wx" checked><span class="togsl"></span></label></div>
+      <div class="togrow"><span class="toglbl">📅 カレンダーウィジェット</span><label class="togsw"><input type="checkbox" id="vis-cal" checked><span class="togsl"></span></label></div>
+      <div class="togrow"><span class="toglbl">🎵 Spotify ウィジェット</span><label class="togsw"><input type="checkbox" id="vis-sp" checked><span class="togsl"></span></label></div>
+      <div class="togrow"><span class="toglbl">📰 ニュースティッカー</span><label class="togsw"><input type="checkbox" id="vis-news" checked><span class="togsl"></span></label></div>
+      <div class="togrow"><span class="toglbl">🖱 写真タップで次へ</span><label class="togsw"><input type="checkbox" id="vis-ptap" checked><span class="togsl"></span></label></div>
+      <button class="btn" style="margin-top:10px" onclick="applyVis();flash('st-vis','ok','✅ 適用しました',2000)">✔ 今すぐ適用</button>
+      <span class="st" id="st-vis"></span>
+    </div>
+  </div>
+
+  <div class="acci" id="ai-night">
+    <div class="acch" onclick="toggleAcc('night')">
+      <span class="acce">🌙</span><span class="acct">夜間ディミング</span><span class="accarr">▶</span>
+    </div>
+    <div class="accb">
+      <div class="togrow"><span class="toglbl">夜間ディミングを有効にする</span><label class="togsw"><input type="checkbox" id="cf-nighton"><span class="togsl"></span></label></div>
+      <div class="sf" style="margin-top:10px">
+        <label>暗くする時間帯</label>
+        <div class="nrow">
+          <input type="time" id="cf-nights" value="22:00" style="width:auto;flex:1">
+          <span style="opacity:.5;font-size:12px">〜</span>
+          <input type="time" id="cf-nighte" value="07:00" style="width:auto;flex:1">
+        </div>
+      </div>
+      <div class="sf">
+        <label>暗さ：<span id="dimval">70</span>%</label>
+        <input type="range" id="cf-nightdim" min="10" max="98" value="70" style="width:100%;margin-top:4px" oninput="$('dimval').textContent=this.value">
+      </div>
+      <div class="hint">端末のスリープは「しない」に設定してください。画面は暗くなるだけで映像は続きます。</div>
+    </div>
+  </div>
+
+  <button class="btn sv" onclick="saveCFG()">💾 すべての設定を保存</button>
+  <span class="st" id="st-save" style="text-align:center;display:block;margin-top:6px"></span>
+
+</div></div><script>
+'use strict';
+
+/* ============================================================
+   ユーティリティ
+   ============================================================ */
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function flash(id,cls,msg,dur=4500){
+  const el=$(id);if(!el)return;
+  el.textContent=msg;el.className='st'+(cls?' '+cls:'');
+  if(dur>0)setTimeout(()=>{if(el.textContent===msg){el.textContent='';el.className='st'}},dur);
+}
+function fetchTmo(url,ms=12000){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  return fetch(url,{signal:c.signal}).finally(()=>clearTimeout(t));
+}
+
+/* ============================================================
+   設定（Config）
+   ============================================================ */
+const DEFS={
+  dbt:'',dbf:'/スライドショー',si:15,tr:'kenburns',
+  wxm:'auto',wxlat:34.85,wxlon:135.62,wxname:'高槻市',
+  gcid:'',gckey:'',
+  spcid:'',spredir:'',
+  nwsrc:'nhk',nwspd:75,
+  clkfont:'Orbitron',bodyfont:'Noto Sans JP',
+  theme:'dark',clkfmt:'24',showsec:true,
+  viswx:true,viscal:true,vissp:true,visnews:true,visptap:true,
+  nighton:false,nights:'22:00',nighte:'07:00',nightdim:70,
+};
+let C={...DEFS};
+
+function loadCFG(){
+  try{const s=localStorage.getItem('snCFG3');if(s)C={...DEFS,...JSON.parse(s)}}catch(e){}
+}
+function saveCFG(){
+  readUI();
+  try{localStorage.setItem('snCFG3',JSON.stringify(C));flash('st-save','ok','✅ 保存しました',2500)}
+  catch(e){flash('st-save','er','❌ 保存失敗')}
+}
+function readUI(){
+  C.dbt    =$('cf-dbt').value.trim();
+  C.dbf    =$('cf-dbf').value.trim()||'/スライドショー';
+  C.si     =Math.max(5,parseInt($('cf-si').value)||15);
+  C.tr     =$('cf-tr').value;
+  C.wxm    =$('cf-wxm').value;
+  C.wxlat  =parseFloat($('cf-wxlat').value)||34.85;
+  C.wxlon  =parseFloat($('cf-wxlon').value)||135.62;
+  C.wxname =$('cf-wxname').value.trim()||'高槻市';
+  C.gcid   =$('cf-gcid').value.trim();
+  C.gckey  =$('cf-gckey').value.trim();
+  C.spcid  =$('cf-spcid').value.trim();
+  C.spredir=$('cf-spredir').value.trim();
+  C.nwsrc  =$('cf-nwsrc').value;
+  C.nwspd  =parseInt($('cf-nwspd').value)||75;
+  C.clkfmt =$('cf-clkfmt').value;
+  C.showsec=$('cf-showsec').checked;
+  C.viswx  =$('vis-wx').checked;
+  C.viscal =$('vis-cal').checked;
+  C.vissp  =$('vis-sp').checked;
+  C.visnews=$('vis-news').checked;
+  C.visptap=$('vis-ptap').checked;
+  C.nighton=$('cf-nighton').checked;
+  C.nights =$('cf-nights').value;
+  C.nighte =$('cf-nighte').value;
+  C.nightdim=parseInt($('cf-nightdim').value)||70;
+}
+function fillUI(){
+  $('cf-dbt').value    =C.dbt;
+  $('cf-dbf').value    =C.dbf;
+  $('cf-si').value     =C.si;
+  $('cf-tr').value     =C.tr;
+  $('cf-wxm').value    =C.wxm;
+  $('cf-wxlat').value  =C.wxlat;
+  $('cf-wxlon').value  =C.wxlon;
+  $('cf-wxname').value =C.wxname;
+  $('cf-gcid').value   =C.gcid;
+  $('cf-gckey').value  =C.gckey;
+  $('cf-spcid').value  =C.spcid;
+  $('cf-spredir').value=C.spredir;
+  $('cf-nwsrc').value  =C.nwsrc;
+  $('cf-nwspd').value  =C.nwspd;
+  $('cf-clkfmt').value =C.clkfmt;
+  $('cf-showsec').checked=C.showsec;
+  $('vis-wx').checked  =C.viswx;
+  $('vis-cal').checked =C.viscal;
+  $('vis-sp').checked  =C.vissp;
+  $('vis-news').checked=C.visnews;
+  $('vis-ptap').checked=C.visptap;
+  $('cf-nighton').checked=C.nighton;
+  $('cf-nights').value =C.nights;
+  $('cf-nighte').value =C.nighte;
+  $('cf-nightdim').value=C.nightdim;
+  $('dimval').textContent=C.nightdim;
+  wxToggle();
+  rebuildFontGrids();
+  rebuildThemeGrid();
+}
+
+/* ============================================================
+   設定パネル開閉
+   ============================================================ */
+function openCfg(){fillUI();$('cfgpanel').classList.add('open')}
+function closeCfg(){$('cfgpanel').classList.remove('open')}
+
+// 右端スワイプで開く
+let tsX=0,tsY=0;
+document.addEventListener('touchstart',e=>{tsX=e.touches[0].clientX;tsY=e.touches[0].clientY},{passive:true});
+document.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-tsX;
+  const dy=Math.abs(e.changedTouches[0].clientY-tsY);
+  if(tsX>window.innerWidth-40&&dx<-40&&dy<80)openCfg();
+},{passive:true});
+
+// 長押し2秒で開く
+let lpTO=null;
+document.addEventListener('touchstart',()=>{lpTO=setTimeout(openCfg,2200)},{passive:true});
+document.addEventListener('touchend',()=>clearTimeout(lpTO),{passive:true});
+document.addEventListener('touchmove',()=>clearTimeout(lpTO),{passive:true});
+
+// アコーディオン
+function toggleAcc(id){
+  const el=$('ai-'+id);
+  const wasOpen=el.classList.contains('open');
+  document.querySelectorAll('.acci.open').forEach(a=>a.classList.remove('open'));
+  if(!wasOpen)el.classList.add('open');
+}
+
+function wxToggle(){
+  $('wxmanual').style.display=$('cf-wxm').value==='manual'?'block':'none';
+}
+
+/* ============================================================
+   ウィジェット表示切替
+   ============================================================ */
+function applyVis(){
+  readUI();
+  $('wxw').style.display   =C.viswx  ?'':'none';
+  $('calw').style.display  =C.viscal ?'':'none';
+  $('spw').dataset.visHide =C.vissp  ?'':'1';
+  if(C.vissp&&$('spw').dataset.showing==='1')$('spw').classList.add('show');
+  else if(!C.vissp)$('spw').classList.remove('show');
+  $('newsbar').style.display=C.visnews?'':'none';
+  $('ptap').style.pointerEvents=C.visptap?'auto':'none';
+  const nb=C.visnews?'62px':'8px';
+  $('calw').style.bottom=nb;
+  $('spw').style.bottom =nb;
+  $('fsbtn').style.bottom=C.visnews?'60px':'8px';
+}
+
+/* ============================================================
+   フルスクリーン
+   ============================================================ */
+function toggleFS(){
+  if(!document.fullscreenElement){
+    (document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen||function(){}).call(document.documentElement);
+  }else{
+    (document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document);
+  }
+}
+
+/* ============================================================
+   フォント & テーマシステム
+   ============================================================ */
+const CLK_FONTS=[
+  {id:'Orbitron',       lbl:'Orbitron'},
+  {id:'Rajdhani',       lbl:'Rajdhani'},
+  {id:'Chakra Petch',   lbl:'Chakra'},
+  {id:'Share Tech Mono',lbl:'ShareTech'},
+  {id:'Bebas Neue',     lbl:'Bebas'},
+];
+const BODY_FONTS=[
+  {id:'Noto Sans JP',   lbl:'Noto Sans'},
+  {id:'M PLUS 1p',      lbl:'M PLUS 1p'},
+  {id:'Kosugi Maru',    lbl:'こすぎ丸'},
+  {id:'Klee One',       lbl:'Klee One'},
+];
+const THEMES={
+  dark:  {accent:'#a8cfff',cal:'#5B9BFA',newsc:'#FF5F5F',lbl:'🌑'},
+  amber: {accent:'#ffd180',cal:'#FF9F43',newsc:'#FF6B35',lbl:'🟡'},
+  sakura:{accent:'#ffb8d1',cal:'#ff85aa',newsc:'#ff5588',lbl:'🌸'},
+  green: {accent:'#86efac',cal:'#4ade80',newsc:'#22c55e',lbl:'🌿'},
+  purple:{accent:'#d8b4fe',cal:'#a78bfa',newsc:'#e879f9',lbl:'🔮'},
+  mono:  {accent:'#e5e5e5',cal:'#cccccc',newsc:'#aaaaaa',lbl:'⬜'},
+};
+
+function rebuildFontGrids(){
+  $('clkfontgrid').innerHTML=CLK_FONTS.map(f=>
+    `<button class="fbtn${f.id===C.clkfont?' act':''}"
+      style="font-family:'${f.id}',monospace"
+      onclick="pickFont('clk','${f.id}')">${f.lbl}</button>`).join('');
+  $('bodyfontgrid').innerHTML=BODY_FONTS.map(f=>
+    `<button class="fbtn${f.id===C.bodyfont?' act':''}"
+      style="font-family:'${f.id}',sans-serif"
+      onclick="pickFont('body','${f.id}')">${f.lbl}</button>`).join('');
+}
+
+function pickFont(type,id){
+  if(type==='clk'){
+    C.clkfont=id;
+    document.documentElement.style.setProperty('--fnt-clk',`'${id}',monospace`);
+  }else{
+    C.bodyfont=id;
+    document.documentElement.style.setProperty('--fnt-body',`'${id}',sans-serif`);
+    document.body.style.fontFamily=`'${id}',sans-serif`;
+  }
+  rebuildFontGrids();
+}
+
+function rebuildThemeGrid(){
+  $('themegrid').innerHTML=Object.entries(THEMES).map(([id,t])=>
+    `<button class="tdot${id===C.theme?' act':''}" title="${id}"
+      style="background:${t.accent}" data-tid="${id}"
+      onclick="pickTheme('${id}')">${t.lbl}</button>`).join('');
+}
+
+function pickTheme(id){
+  const t=THEMES[id];if(!t)return;
+  C.theme=id;
+  const s=document.documentElement.style;
+  s.setProperty('--accent',t.accent);
+  s.setProperty('--cal',   t.cal);
+  s.setProperty('--newsc', t.newsc);
+  rebuildThemeGrid();
+}
+
+function applyDesign(){
+  document.documentElement.style.setProperty('--fnt-clk', `'${C.clkfont}',monospace`);
+  document.documentElement.style.setProperty('--fnt-body',`'${C.bodyfont}',sans-serif`);
+  document.body.style.fontFamily=`'${C.bodyfont}',sans-serif`;
+  pickTheme(C.theme);
+}
+
+/* ============================================================
+   時計
+   ============================================================ */
+const DAYS=['日','月','火','水','木','金','土'];
+
+function tickClock(){
+  const n=new Date();
+  let H=n.getHours(),M=n.getMinutes(),S=n.getSeconds();
+  let suf='';
+  if(C.clkfmt==='12'){suf=H>=12?' PM':' AM';H=H%12||12}
+  $('ckhm').textContent=`${String(H).padStart(2,'0')}:${String(M).padStart(2,'0')}${suf}`;
+  $('cks').textContent =C.showsec?String(S).padStart(2,'0'):'';
+  $('ckdate').textContent=`${n.getFullYear()}年${n.getMonth()+1}月${n.getDate()}日（${DAYS[n.getDay()]}）`;
+  if(H===0&&M===0&&S===0&&C.gcid&&C.gckey)fetchCalendar();
+  checkNight();
+}
+setInterval(tickClock,1000);
+tickClock();
+
+/* ============================================================
+   夜間ディミング
+   ============================================================ */
+function checkNight(){
+  const d=$('ndim');
+  if(!C.nighton){d.style.background='rgba(0,0,0,0)';return}
+  const n=new Date(),cur=n.getHours()*60+n.getMinutes();
+  const[sh,sm]=C.nights.split(':').map(Number);
+  const[eh,em]=C.nighte.split(':').map(Number);
+  const st=sh*60+sm,en=eh*60+em;
+  const on=st>en?(cur>=st||cur<en):(cur>=st&&cur<en);
+  d.style.background=on?`rgba(0,0,0,${C.nightdim/100})`:'rgba(0,0,0,0)';
+}
+
+/* ============================================================
+   天気  (Open-Meteo)
+   ============================================================ */
+const WMO={
+   0:['☀️','快晴'], 1:['🌤','晴れ'],   2:['⛅','晴れ時々曇り'], 3:['☁️','曇り'],
+  45:['🌫','霧'],  48:['🌫','着氷霧'],
+  51:['🌦','霧雨（弱）'],53:['🌦','霧雨'],55:['🌧','霧雨（強）'],
+  61:['🌧','雨（弱）'],  63:['🌧','雨'],  65:['🌧','大雨'],
+  71:['🌨','雪（弱）'],  73:['❄️','雪'], 75:['❄️','大雪'], 77:['🌨','霰'],
+  80:['🌦','にわか雨'],  81:['🌦','にわか雨'],82:['⛈','強い俄雨'],
+  85:['🌨','にわか雪'],  86:['🌨','強い俄雪'],
+  95:['⛈','雷雨'],      96:['⛈','雷雨・雹'],99:['⛈','激しい雷雨'],
+};
+
+async function fetchWeather(){
+  readUI();
+  let lat=C.wxlat,lon=C.wxlon,name=C.wxname;
+  if(C.wxm==='auto'&&navigator.geolocation){
+    try{
+      const p=await new Promise((res,rej)=>
+        navigator.geolocation.getCurrentPosition(res,rej,{timeout:8000,maximumAge:300000}));
+      lat=p.coords.latitude;lon=p.coords.longitude;name='現在地';
+    }catch(e){}
+  }
+  try{
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,apparent_temperature&timezone=Asia%2FTokyo`;
+    const d=await(await fetchTmo(url)).json();
+    const[icon,desc]=WMO[d.current.weather_code]||['🌡','不明'];
+    $('wxicon').textContent=icon;
+    $('wxtemp').textContent=Math.round(d.current.temperature_2m);
+    $('wxdesc').textContent=desc;
+    $('wxloc').textContent =name;
+    flash('st-wx','ok',`✅ ${Math.round(d.current.temperature_2m)}°C`,3000);
+  }catch(e){
+    $('wxdesc').textContent='取得失敗';
+    flash('st-wx','er','❌ '+e.message);
+  }
+}
+setInterval(fetchWeather,10*60*1000);
+
+/* ============================================================
+   Dropbox スライドショー
+   ============================================================ */
+const KB=['kb1','kb2','kb3','kb4'];
+let photos=[],pIdx=0,curSlot='a',slTO=null;
+
+async function loadDropbox(){
+  readUI();
+  if(!C.dbt){flash('st-dbx','er','❌ アクセストークンを入力してください');return}
+  $('st-dbx').innerHTML='<span class="spin"></span>フォルダ読み込み中...';$('st-dbx').className='st';
+
+  const H={'Authorization':`Bearer ${C.dbt}`,'Content-Type':'application/json'};
+  try{
+    const lr=await fetch('https://api.dropboxapi.com/2/files/list_folder',
+      {method:'POST',headers:H,body:JSON.stringify({path:C.dbf,recursive:false})});
+    if(!lr.ok){const e=await lr.json().catch(()=>({}));throw new Error(e.error_summary||`HTTP ${lr.status}`)}
+    const ld=await lr.json();
+    const imgs=ld.entries.filter(e=>e['.tag']==='file'&&/\.(jpe?g|png|gif|webp|bmp)$/i.test(e.name));
+    if(!imgs.length){flash('st-dbx','er','❌ 画像ファイルが見つかりません');return}
+
+    $('st-dbx').innerHTML=`<span class="spin"></span>一時リンク取得中（${imgs.length}枚）...`;
+
+    const links=(await Promise.all(
+      imgs.slice(0,20).map(f=>
+        fetch('https://api.dropboxapi.com/2/files/get_temporary_link',
+          {method:'POST',headers:H,body:JSON.stringify({path:f.path_lower})})
+        .then(r=>r.ok?r.json():null).then(d=>d?.link||null).catch(()=>null)
+      )
+    )).filter(Boolean);
+
+    if(!links.length){flash('st-dbx','er','❌ リンク取得失敗（トークン権限を確認）');return}
+    for(let i=links.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[links[i],links[j]]=[links[j],links[i]]}
+    photos=links;pIdx=0;
+    flash('st-dbx','ok',`✅ ${links.length}枚を読み込みました`,0);
+    if(slTO)clearTimeout(slTO);
+    showSlide();
+  }catch(e){flash('st-dbx','er',`❌ ${e.message}`)}
+}
+
+function showSlide(){
+  if(!photos.length){slTO=setTimeout(showSlide,5000);return}
+  const url=photos[pIdx%photos.length];pIdx++;
+  const next=curSlot==='a'?'b':'a';
+  const nEl=$('sl'+next),pEl=$('sl'+curSlot);
+  const dur=C.si;
+
+  nEl.style.backgroundImage=`url("${url}")`;
+  nEl.style.animation='none';
+  void nEl.offsetWidth;
+
+  if(C.tr==='kenburns'){
+    nEl.classList.remove('fade-mode');
+    nEl.style.animation=`${KB[Math.floor(Math.random()*4)]} ${dur+3}s ease-in-out forwards`;
+  }else{
+    nEl.classList.add('fade-mode');
+    nEl.style.animation='none';
+  }
+
+  nEl.classList.add('vis');
+  setTimeout(()=>pEl.classList.remove('vis'),2800);
+  curSlot=next;
+  slTO=setTimeout(showSlide,dur*1000);
+}
+
+function manualNext(){
+  if(slTO)clearTimeout(slTO);
+  showSlide();
+}
+
+setInterval(()=>{if(C.dbt)loadDropbox()},3*60*60*1000);
+
+/* ============================================================
+   Google カレンダー
+   ============================================================ */
+async function fetchCalendar(){
+  readUI();
+  if(!C.gcid||!C.gckey){flash('st-cal','er','❌ IDとAPIキーを入力してください');return}
+  flash('st-cal','','取得中...',0);
+  try{
+    const n=new Date();
+    const tMin=new Date(n.getFullYear(),n.getMonth(),n.getDate()).toISOString();
+    const tMax=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1).toISOString();
+    const p=new URLSearchParams({timeMin:tMin,timeMax:tMax,singleEvents:'true',orderBy:'startTime',maxResults:'6',key:C.gckey});
+    const res=await fetchTmo(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(C.gcid)}/events?${p}`);
+    if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.error?.message||`HTTP ${res.status}`)}
+    const data=await res.json();
+    renderCal(data.items||[]);
+    flash('st-cal','ok',`✅ ${(data.items||[]).length}件取得`,0);
+  }catch(e){
+    flash('st-cal','er',`❌ ${e.message}`);
+    $('callist').innerHTML='<div class="calempty">取得に失敗しました</div>';
+  }
+}
+
+function renderCal(evs){
+  const el=$('callist');
+  if(!evs.length){el.innerHTML='<div class="calempty">今日の予定はありません ✨</div>';return}
+  el.innerHTML=evs.map(ev=>{
+    const s=ev.start?.dateTime?new Date(ev.start.dateTime):null;
+    const t=s?`${String(s.getHours()).padStart(2,'0')}:${String(s.getMinutes()).padStart(2,'0')}`:'終日';
+    return`<div class="calev"><div class="caldot"></div><div class="calbd"><div class="calt">${t}</div><div class="calttl">${esc(ev.summary||'（無題）')}</div></div></div>`;
+  }).join('');
+}
+setInterval(()=>{if(C.gcid&&C.gckey)fetchCalendar()},30*60*1000);
+
+/* ============================================================
+   Spotify PKCE
+   ============================================================ */
+const SP_SC='user-read-currently-playing user-read-playback-state';
+
+function rndHex(n){const a=new Uint8Array(n);window.crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('')}
+
+async function sha256b64url(s){
+  const h=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+  return btoa(String.fromCharCode(...new Uint8Array(h))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+}
+
+async function spotifyLogin(){
+  readUI();
+  if(!C.spcid){flash('st-sp','er','❌ Client IDを入力してください');return}
+  const v=rndHex(48).slice(0,64),ch=await sha256b64url(v);
+  localStorage.setItem('spV',v);
+  const redir=C.spredir||(location.origin+location.pathname);
+  
+  const params = new URLSearchParams({
+    client_id: C.spcid,
+    response_type: 'code',
+    redirect_uri: redir,
+    scope: SP_SC,
+    code_challenge_method: 'S256',
+    code_challenge: ch
+  });
+  location.href = 'https://accounts.spotify.com/authorize?' + params.toString();
+}
+
+async function spExchange(code){
+  const v=localStorage.getItem('spV');if(!v)return;
+  const redir=C.spredir||(location.origin+location.pathname);
+  try{
+    const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:C.spcid,grant_type:'authorization_code',code,redirect_uri:redir,code_verifier:v})});
+    const d=await r.json();
+    if(d.access_token){
+      localStorage.setItem('spAT',d.access_token);
+      localStorage.setItem('spRT',d.refresh_token||'');
+      localStorage.setItem('spEX',Date.now()+(d.expires_in-60)*1000);
+      localStorage.removeItem('spV');
+      history.replaceState({},'',location.pathname);
+      flash('st-sp','ok','✅ Spotify 接続済み',0);
+      startSP();
+    }else{flash('st-sp','er','❌ トークン取得失敗')}
+  }catch(e){flash('st-sp','er','❌ 認証失敗')}
+}
+
+async function spRefresh(){
+  const rt=localStorage.getItem('spRT');if(!rt||!C.spcid)return false;
+  try{
+    const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'refresh_token',refresh_token:rt,client_id:C.spcid})});
+    const d=await r.json();
+    if(d.access_token){
+      localStorage.setItem('spAT',d.access_token);
+      if(d.refresh_token)localStorage.setItem('spRT',d.refresh_token);
+      localStorage.setItem('spEX',Date.now()+(d.expires_in-60)*1000);
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+
+async function spToken(){
+  if(Date.now()<parseInt(localStorage.getItem('spEX')||0))return localStorage.getItem('spAT');
+  return(await spRefresh())?localStorage.getItem('spAT'):null;
+}
+
+function spotifyLogout(){
+  ['spAT','spRT','spEX','spV'].forEach(k=>localStorage.removeItem(k));
+  $('spw').classList.remove('show');delete $('spw').dataset.showing;
+  if(spTick)clearInterval(spTick);
+  flash('st-sp','','ログアウトしました',2500);
+}
+
+let spTick=null;
+async function spPoll(){
+  const tok=await spToken();if(!tok)return;
+  try{
+    const r=await fetch('https://api.spotify.com/v1/me/player/currently-playing',{headers:{'Authorization':'Bearer '+tok}});
+    if(r.status===204){$('spw').classList.remove('show');delete $('spw').dataset.showing;return}
+    if(!r.ok)return;
+    const d=await r.json();
+    if(!d?.item){$('spw').classList.remove('show');return}
+    $('spw').dataset.showing='1';
+    if(!$('spw').dataset.visHide)$('spw').classList.add('show');
+    $('sptrack').textContent =d.item.name;
+    $('spartist').textContent=d.item.artists.map(a=>a.name).join(', ');
+    const au=d.item.album.images?.[1]?.url||d.item.album.images?.[0]?.url||'';
+    const ae=$('spart');if(ae.getAttribute('src')!==au&&au)ae.src=au;
+  }catch(e){}
+}
+function startSP(){
+  if(spTick)clearInterval(spTick);
+  spPoll();spTick=setInterval(spPoll,10000);
+}
+
+/* ============================================================
+   ニュース  (3段階フォールバック)
+   ============================================================ */
+const RSS_URLS={
+  'nhk':        'https://www3.nhk.or.jp/rss/news/cat0.xml',
+  'nhk-tech':   'https://www3.nhk.or.jp/rss/news/cat5.xml',
+  'nhk-culture':'https://www3.nhk.or.jp/rss/news/cat3.xml',
+  'nhk-world':  'https://www3.nhk.or.jp/rss/news/cat6.xml',
+};
+
+function parseRSS(xml){
+  try{
+    const doc=new DOMParser().parseFromString(xml,'text/xml');
+    return Array.from(doc.querySelectorAll('item')).map(i=>{
+      let t=i.querySelector('title')?.textContent||'';
+      t=t.replace(/^<!\[CDATA\[|\]\]>$/g,'').trim();
+      return t;
+    }).filter(Boolean);
+  }catch(e){return[]}
+}
+
+async function fetchNews(){
+  readUI();
+  flash('st-news','','⏳ 取得中...',0);
+  const rssUrl=RSS_URLS[C.nwsrc]||RSS_URLS['nhk'];
+  let titles=null;
+  const log=[];
+
+  // 方法1: rss2json.com
+  try{
+    const r=await fetchTmo(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}&count=20`,10000);
+    const d=await r.json();
+    if(d.status==='ok'&&d.items?.length>0){
+      titles=d.items.map(i=>i.title).filter(Boolean);
+      log.push('rss2json:OK');
+    }else log.push('rss2json:'+(d.message||'empty'));
+  }catch(e){log.push('rss2json:'+e.message.slice(0,25))}
+
+  // 方法2: corsproxy.io
+  if(!titles){
+    try{
+      const r=await fetchTmo(`https://corsproxy.io/?${encodeURIComponent(rssUrl)}`,10000);
+      const xml=await r.text();
+      const t=parseRSS(xml);
+      if(t.length>0){titles=t;log.push('corsproxy:OK')}
+      else log.push('corsproxy:empty');
+    }catch(e){log.push('corsproxy:'+e.message.slice(0,25))}
+  }
+
+  // 方法3: allorigins.win
+  if(!titles){
+    try{
+      const r=await fetchTmo(`https://api.allorigins.win/get?url=${encodeURIComponent(rssUrl)}`,13000);
+      const d=await r.json();
+      const t=parseRSS(d.contents||'');
+      if(t.length>0){titles=t;log.push('allorigins:OK')}
+      else log.push('allorigins:empty');
+    }catch(e){log.push('allorigins:'+e.message.slice(0,25))}
+  }
+
+  if(titles&&titles.length>0){
+    buildTicker(titles);
+    flash('st-news','ok',`✅ ${titles.length}件取得（${log[log.length-1]}）`,0);
+  }else{
+    buildTicker(['ニュースの取得に失敗しました。接続を確認してください。詳細: '+log.join(' / ')]);
+    flash('st-news','er','❌ 3つの方法が全て失敗 → '+log.join(' / '));
+    console.error('[News]',log);
+  }
+}
+
+let nRaf=null,nX=0,nHalf=0,nLast=null;
+
+function buildTicker(titles){
+  const track=$('newstrack');
+  const dup=[...titles,...titles];
+  track.innerHTML=dup.map((t,i)=>
+    `<span class="ni">${esc(t)}</span>${i<dup.length-1?'<span class="ns">◆</span>':''}`
+  ).join('');
+  track.style.transform='translateX(0)';
+  if(nRaf)cancelAnimationFrame(nRaf);
+  nX=0;nLast=null;
+  requestAnimationFrame(()=>{
+    nHalf=track.scrollWidth/2;
+    nRaf=requestAnimationFrame(scrollTick);
+  });
+}
+
+function scrollTick(ts){
+  if(!nLast)nLast=ts;
+  const dt=Math.min(ts-nLast,50);nLast=ts;
+  nX+=(C.nwspd*dt)/1000;
+  if(nX>=nHalf)nX-=nHalf;
+  $('newstrack').style.transform=`translateX(-${nX}px)`;
+  nRaf=requestAnimationFrame(scrollTick);
+}
+
+setInterval(fetchNews,30*60*1000);
+
+/* ============================================================
+   Wake Lock（画面スリープ防止）
+   ============================================================ */
+async function keepAwake(){
+  if(!('wakeLock'in navigator))return;
+  try{await navigator.wakeLock.request('screen')}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()});
+
+/* ============================================================
+   初期化
+   ============================================================ */
+async function init(){
+  loadCFG();
+  applyDesign();
+  applyVis();
+  rebuildFontGrids();
+  rebuildThemeGrid();
+
+  // Spotify コールバック
+  const code=new URLSearchParams(location.search).get('code');
+  if(code)await spExchange(code);
+
+  // 既存トークン確認
+  if(localStorage.getItem('spAT')){
+    const exp=parseInt(localStorage.getItem('spEX')||0);
+    if(exp>Date.now()||localStorage.getItem('spRT')){
+      flash('st-sp','ok','✅ Spotify 接続済み',0);
+      startSP();
+    }
+  }
+
+  keepAwake();
+  fetchWeather();
+  fetchNews();
+  if(C.dbt)loadDropbox();
+  if(C.gcid&&C.gckey)fetchCalendar();
+}
+
+init();
+</script>
+</body>
+</html>
